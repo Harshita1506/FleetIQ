@@ -27,6 +27,7 @@ import json
 import logging
 import math
 import operator
+import re
 import threading
 import time
 from collections.abc import AsyncIterator
@@ -85,6 +86,14 @@ class SpecialistInput(TypedDict):
     period: str | None
 
 
+def _sanitize_llm_error(exc: Exception) -> str:
+    msg = str(exc)
+    msg = re.sub(r"(key|api_key|token)=([^&\s]+)", r"\1=[REDACTED]", msg, flags=re.IGNORECASE)
+    msg = re.sub(r"AIza[0-9A-Za-z_-]{20,}", "[REDACTED_GEMINI_KEY]", msg)
+    msg = re.sub(r"sk-[0-9A-Za-z_-]{20,}", "[REDACTED_OPENAI_KEY]", msg)
+    return msg
+
+
 def _get_llm():
     settings = get_settings()
     prov = settings.effective_llm_provider
@@ -95,6 +104,8 @@ def _get_llm():
             model=settings.LLM_MODEL,
             google_api_key=settings.GEMINI_API_KEY,
             temperature=0.1,
+            timeout=settings.LLM_REQUEST_TIMEOUT_SECONDS,
+            max_retries=settings.LLM_MAX_RETRIES,
         )
     if prov == "openai":
         from langchain_openai import ChatOpenAI
@@ -103,6 +114,8 @@ def _get_llm():
             model=settings.LLM_MODEL,
             api_key=settings.OPENAI_API_KEY,
             temperature=0.1,
+            timeout=settings.LLM_REQUEST_TIMEOUT_SECONDS,
+            max_retries=settings.LLM_MAX_RETRIES,
         )
     return None
 
@@ -260,7 +273,11 @@ def coordinator_node(state: FleetGraphState) -> dict[str, Any]:
                 selected = cand
                 rationale = str(parsed.get("rationale") or rationale)
         except Exception as exc:  # noqa: BLE001
-            logger.debug("Coordinator LLM fallback to deterministic routing: %s", exc)
+            logger.warning(
+                "Coordinator LLM fallback to deterministic routing (%s): %s",
+                type(exc).__name__,
+                _sanitize_llm_error(exc),
+            )
 
     return {
         "hub_filter": hub,
@@ -771,7 +788,11 @@ def synthesizer_node(state: FleetGraphState) -> dict[str, Any]:
         if isinstance(parsed.get("recommendations"), list) and parsed["recommendations"]:
             base_report["recommendations"] = [str(x) for x in parsed["recommendations"]]
     except Exception as exc:  # noqa: BLE001
-        logger.debug("Synthesizer LLM fallback to deterministic synthesis: %s", exc)
+        logger.warning(
+            "Synthesizer LLM fallback to deterministic synthesis (%s): %s",
+            type(exc).__name__,
+            _sanitize_llm_error(exc),
+        )
 
     return {"final_report": base_report}
 

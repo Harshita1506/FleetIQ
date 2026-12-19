@@ -352,7 +352,13 @@ async def investigate_stream(
                 "data": json.dumps({"status": "error", "error": str(exc)}),
             }
 
-    return EventSourceResponse(event_generator())
+    return EventSourceResponse(
+        event_generator(),
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/sql")

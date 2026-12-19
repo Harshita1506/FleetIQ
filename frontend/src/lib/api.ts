@@ -1,3 +1,5 @@
+import { parseSSEStream } from "./sse";
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8410";
 
@@ -113,6 +115,36 @@ export function formatPercent(
   return `${num.toFixed(digits)}%`;
 }
 
+async function refreshAccessToken(): Promise<boolean> {
+  const refreshTok = getStoredRefreshToken();
+  if (!refreshTok) return false;
+  const refRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: refreshTok }),
+  });
+  if (refRes.ok) {
+    const refreshed = (await refRes.json()) as AuthResponse;
+    saveAuthSession(refreshed);
+    return true;
+  }
+  clearAuthSession();
+  return false;
+}
+
+async function extractErrorDetail(res: Response, fallback: string): Promise<string> {
+  let detail = fallback;
+  try {
+    const errBody = await res.json();
+    if (errBody && typeof errBody.detail === "string" && errBody.detail.trim()) {
+      detail = errBody.detail;
+    }
+  } catch {
+    // ignore non-JSON error
+  }
+  return detail;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -132,32 +164,12 @@ export async function apiFetch<T>(
     headers,
   });
 
-  if (res.status === 401 && retryRefresh) {
-    const refreshTok = getStoredRefreshToken();
-    if (refreshTok) {
-      const refRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh_token: refreshTok }),
-      });
-      if (refRes.ok) {
-        const refreshed = (await refRes.json()) as AuthResponse;
-        saveAuthSession(refreshed);
-        return apiFetch<T>(path, options, false);
-      }
-      clearAuthSession();
-    }
+  if (res.status === 401 && retryRefresh && (await refreshAccessToken())) {
+    return apiFetch<T>(path, options, false);
   }
 
   if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
-    try {
-      const errBody = await res.json();
-      detail = errBody.detail || detail;
-    } catch {
-      // ignore non-JSON error
-    }
-    throw new Error(detail);
+    throw new Error(await extractErrorDetail(res, `HTTP ${res.status}`));
   }
 
   return (await res.json()) as T;
@@ -170,7 +182,8 @@ export async function streamInvestigationSSE(
     hub_filter?: string | null;
     period?: string | null;
   },
-  onEvent: (eventName: string, data: Record<string, unknown>) => void
+  onEvent: (eventName: string, data: Record<string, unknown>) => void,
+  retryRefresh = true
 ): Promise<void> {
   const token = getStoredAccessToken();
   const res = await fetch(`${API_BASE_URL}/api/ai/investigate/stream`, {
@@ -182,36 +195,19 @@ export async function streamInvestigationSSE(
     body: JSON.stringify(payload),
   });
 
-  if (!res.ok || !res.body) {
-    throw new Error(`Streaming failed (HTTP ${res.status})`);
+  if (res.status === 401 && retryRefresh && (await refreshAccessToken())) {
+    return streamInvestigationSSE(payload, onEvent, false);
   }
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    const blocks = buffer.split("\n\n");
-    buffer = blocks.pop() || "";
-
-    for (const block of blocks) {
-      let eventName = "message";
-      let dataStr = "";
-      for (const line of block.split("\n")) {
-        if (line.startsWith("event:")) eventName = line.slice(6).trim();
-        else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
-      }
-      if (dataStr) {
-        try {
-          onEvent(eventName, JSON.parse(dataStr));
-        } catch {
-          // skip malformed chunk
-        }
-      }
-    }
+  if (!res.ok) {
+    throw new Error(
+      await extractErrorDetail(res, `Streaming failed (HTTP ${res.status})`)
+    );
   }
+
+  if (!res.body) {
+    throw new Error("Streaming response body is empty");
+  }
+
+  await parseSSEStream(res.body, onEvent);
 }

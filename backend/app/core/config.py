@@ -38,6 +38,8 @@ class Settings(BaseSettings):
 
     LLM_PROVIDER: str = "gemini"  # gemini | openai | mock
     LLM_MODEL: str = "gemini-2.5-flash"
+    LLM_REQUEST_TIMEOUT_SECONDS: float = 25.0
+    LLM_MAX_RETRIES: int = 1
     GEMINI_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
 
