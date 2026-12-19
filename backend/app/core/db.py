@@ -1,0 +1,93 @@
+"""PostgreSQL Connection Pools — Separate Application Pool & Read-Only AI Pool."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from decimal import Decimal
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+
+from backend.app.core.config import get_settings
+
+_app_pool: ConnectionPool | None = None
+_ro_pool: ConnectionPool | None = None
+
+
+def init_pools() -> None:
+    global _app_pool, _ro_pool
+    settings = get_settings()
+    if _app_pool is None:
+        _app_pool = ConnectionPool(
+            conninfo=settings.DATABASE_URL,
+            min_size=0,
+            max_size=12,
+            timeout=5.0,
+            kwargs={"row_factory": dict_row, "connect_timeout": 3},
+            open=True,
+        )
+    if _ro_pool is None:
+        _ro_pool = ConnectionPool(
+            conninfo=settings.READONLY_DATABASE_URL,
+            min_size=0,
+            max_size=6,
+            timeout=5.0,
+            kwargs={"row_factory": dict_row, "connect_timeout": 3},
+            open=True,
+        )
+
+
+def close_pools() -> None:
+    global _app_pool, _ro_pool
+    if _app_pool is not None:
+        _app_pool.close()
+        _app_pool = None
+    if _ro_pool is not None:
+        _ro_pool.close()
+        _ro_pool = None
+
+
+@contextmanager
+def get_db() -> Iterator[psycopg.Connection]:
+    if _app_pool is None:
+        init_pools()
+    assert _app_pool is not None
+    with _app_pool.connection() as conn:
+        yield conn
+
+
+@contextmanager
+def get_readonly_db() -> Iterator[psycopg.Connection]:
+    if _ro_pool is None:
+        init_pools()
+    assert _ro_pool is not None
+    with _ro_pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL statement_timeout = '5000ms';")
+        yield conn
+
+
+def _normalize_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Convert PostgreSQL NUMERIC (decimal.Decimal) values to JSON-native floats.
+
+    FastAPI with Pydantic v2 serializes raw Decimal values inside `dict[str, Any]`
+    responses as JSON strings; normalizing at the DB read boundary preserves
+    true JSON numbers across all analytical API endpoints while keeping NULLs as None.
+    """
+    return {k: (float(v) if isinstance(v, Decimal) else v) for k, v in row.items()}
+
+
+def fetch_all(sql: str, params: tuple[Any, ...] | dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    with get_db() as conn, conn.cursor() as cur:
+        cur.execute(sql, params)
+        return [_normalize_row(row) for row in cur.fetchall()]
+
+
+def fetch_one(sql: str, params: tuple[Any, ...] | dict[str, Any] | None = None) -> dict[str, Any] | None:
+    with get_db() as conn, conn.cursor() as cur:
+        cur.execute(sql, params)
+        row = cur.fetchone()
+        return _normalize_row(row) if row is not None else None

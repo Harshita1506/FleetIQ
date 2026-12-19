@@ -1,0 +1,55 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!frontend/.env.example
+*.pem
+*.key
+
+# Database backups, dumps & logs
+*.dump
+*.sql.gz
+*.bak
+*.sqlite
+*.db
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+
+# Data & ML temporary files (keep small tracked summaries/configs)
+data_pipeline/generated_raw/
+*.parquet
+*.csv
+!data_pipeline/geo/*.json
+!data_pipeline/geo/*.geojson
+
+# Power BI temp / cache
+bi/**/*.pbit.bak
+*.pbix.tmp
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.neon

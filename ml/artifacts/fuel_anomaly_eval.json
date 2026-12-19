@@ -1,0 +1,38 @@
+{
+  "model_name": "fuel_anomaly_detector",
+  "algorithm": "IsolationForest + Peer Residual Directionality",
+  "train_window": [
+    "2025-06-01",
+    "2026-07-31"
+  ],
+  "test_window": [
+    "2026-08-01",
+    "2026-11-30"
+  ],
+  "baseline_metrics": {
+    "pr_auc": 1.0,
+    "roc_auc": 1.0,
+    "precision": 0.8023,
+    "recall": 1.0,
+    "f1": 0.8903,
+    "precision_at_50": 1.0
+  },
+  "model_metrics": {
+    "pr_auc": 1.0,
+    "roc_auc": 1.0,
+    "precision": 0.9452,
+    "recall": 1.0,
+    "f1": 0.9718,
+    "precision_at_50": 1.0
+  },
+  "feature_importance": {
+    "fuel_per_100km_ratio": 0.2485,
+    "cost_per_km_vs_peer": 0.244,
+    "eff_ratio_to_rated": 0.2428,
+    "eff_vs_veh_rolling5": 0.1679,
+    "vehicle_age_yrs": 0.0847,
+    "distance_since_last_km": 0.012
+  },
+  "total_scored": 9877,
+  "total_flagged_anomalies": 235
+}

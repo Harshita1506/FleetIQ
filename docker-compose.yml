@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: fleetiq-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fleetiq}
+      POSTGRES_USER: ${POSTGRES_USER:-fleetiq_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fleetiq_local_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - fleetiq_pgdata:/var/lib/postgresql/data
+      - ./sql/schema:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fleetiq_admin} -d ${POSTGRES_DB:-fleetiq}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: fleetiq-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fleetiq_admin}:${POSTGRES_PASSWORD:-fleetiq_local_dev_password}@postgres:5432/${POSTGRES_DB:-fleetiq}
+      READONLY_DATABASE_URL: postgresql://${POSTGRES_READONLY_USER:-fleetiq_readonly}:${POSTGRES_READONLY_PASSWORD:-fleetiq_readonly_dev_password}@postgres:5432/${POSTGRES_DB:-fleetiq}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-dev-jwt-secret-key-change-in-prod-32chars}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3410}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "${BACKEND_PORT:-8410}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8410}
+        NEXT_PUBLIC_POWERBI_EMBED_URL: ${NEXT_PUBLIC_POWERBI_EMBED_URL:-}
+    container_name: fleetiq-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8410}
+      INTERNAL_API_BASE_URL: http://backend:8000
+      NEXT_PUBLIC_POWERBI_EMBED_URL: ${NEXT_PUBLIC_POWERBI_EMBED_URL:-}
+    ports:
+      - "${FRONTEND_PORT:-3410}:3000"
+
+volumes:
+  fleetiq_pgdata:
+    name: fleetiq_pgdata

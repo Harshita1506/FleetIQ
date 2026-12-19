@@ -1,0 +1,91 @@
+# FleetIQ
+
+> AI-Powered Fleet Operations & Logistics Intelligence Platform modeling an 18-month India 6-hub commercial logistics network (Bengaluru, Mumbai, Delhi NCR, Hyderabad, Chennai, Pune) in INR (₹) using PostgreSQL 16 + PostGIS 3.4, FastAPI, LangGraph parallel multi-agent AI, Scikit-learn ML, Next.js 15, and Power BI Desktop. Localhost ports: Postgres `55432`, Backend `8410`, Frontend `3410`.
+
+## AI Harness & Workspace Rules
+
+- [AGENTS.md](AGENTS.md): Primary universal AI coding harness entry point (architecture, ports, verified PowerShell commands, invariants, gotchas).
+- [GEMINI.md](GEMINI.md): Antigravity and Gemini CLI workspace instructions with progressive disclosure pointers.
+- [CLAUDE.md](CLAUDE.md): Claude Code workspace quick-start pointer and guardrails.
+- [.agents/rules/fleetiq-invariants.md](.agents/rules/fleetiq-invariants.md): Always-on rules for ports, 4-schema DB isolation, RBAC, sqlglot AST guardrail, ML embargo, and data provenance.
+- [.agents/rules/dev-workflows.md](.agents/rules/dev-workflows.md): Windows PowerShell 5.1 dev/test/build workflows and checklists for endpoints, SQL, ML, and frontend edits.
+
+## Master File Catalog & Deep-Dive File Docs
+
+- [docs/file_catalog.md](docs/file_catalog.md): Complete file-by-file quick-reference catalog covering every tracked file in the repository.
+- [docs/files/backend.md](docs/files/backend.md): Detailed file-by-file documentation for FastAPI backend, auth/RBAC, LangGraph agents, SQL guardrail, and pytest suite.
+- [docs/files/data_sql_ml.md](docs/files/data_sql_ml.md): Detailed file-by-file documentation for PostGIS DDL schemas, analytical SQL playbook, ETL data pipeline, and ML models/artifacts.
+- [docs/files/frontend.md](docs/files/frontend.md): Detailed file-by-file documentation for Next.js 15 App Router pages, AuthContext, API client, AppShell, and Leaflet PostGISMap.
+- [docs/files/root_bi_infra_docs.md](docs/files/root_bi_infra_docs.md): Detailed file-by-file documentation for root configs, Power BI guides/DAX, Cloud Run/Terraform infra, and narrative docs.
+
+## Core Documentation
+
+- [README.md](README.md): Project overview, 6 integrated modules, architecture diagram, and quick-start guide.
+- [docs/data_provenance.md](docs/data_provenance.md): Transparency spec separating `real_geo_india_v1` geographic reference data from `synthetic_calibrated_v1` operational records and causal scenarios.
+- [docs/case_study.md](docs/case_study.md): Executive business case study analyzing the November 2026 OTD decline and unit economics impact.
+- [docs/interview_prep.md](docs/interview_prep.md): System design, SQL, ML validation, and multi-agent architecture walkthrough.
+- [docs/progress_log.md](docs/progress_log.md): Milestone verification ledger and live-DB verification checklist.
+
+## Database Schemas & Analytical SQL Playbook
+
+- [sql/erd/erd.md](sql/erd/erd.md): 4-schema (`ops`, `analytics`, `ml`, `app`) Entity-Relationship Diagram and table documentation.
+- [sql/schema/01_extensions_schemas_roles.sql](sql/schema/01_extensions_schemas_roles.sql): PostGIS/pgcrypto/pg_trgm extensions, 4 schemas, and `fleetiq_readonly` role creation.
+- [sql/schema/02_ops_schema.sql](sql/schema/02_ops_schema.sql): 12 3NF operational tables with PostGIS spatial geometry/geography columns and `data_source` provenance.
+- [sql/schema/03_analytics_star_schema.sql](sql/schema/03_analytics_star_schema.sql): Power BI & BI API star schema (`dim_*`, `fact_*`) and `analytics.refresh_star_schema()` procedure.
+- [sql/schema/04_ml_and_app_schema.sql](sql/schema/04_ml_and_app_schema.sql): ML tables (`ml.model_runs`, `ml.fuel_anomalies`, `ml.maintenance_risk`) and App RBAC/AI tables (`app.*`).
+- [sql/schema/05_indexes_and_grants.sql](sql/schema/05_indexes_and_grants.sql): PostGIS GiST, composite B-tree, and trigram indexes plus least-privilege `fleetiq_readonly` grants.
+- [sql/queries/README.md](sql/queries/README.md): Index of 18+ analytical SQL queries and `EXPLAIN ANALYZE` index benchmarks.
+- [sql/queries/run_playbook.py](sql/queries/run_playbook.py): Automated SQL playbook runner executing all 6 domain query files against PostgreSQL.
+
+## Backend API & LangGraph Multi-Agent AI
+
+- [backend/app/main.py](backend/app/main.py): FastAPI application factory, CORS setup, router registration, lifespan cleanup, and `/health` endpoint.
+- [backend/app/core/config.py](backend/app/core/config.py): Pydantic Settings for DB URLs (`localhost:55432`), JWT, CORS (`http://localhost:3410`), and LLM provider fallback.
+- [backend/app/core/db.py](backend/app/core/db.py): Lazy `psycopg_pool` connection pools separating main app DB from `fleetiq_readonly` (5s `statement_timeout`).
+- [backend/app/core/security.py](backend/app/core/security.py): bcrypt password hashing, HS256 JWT access/refresh tokens, and `require_roles()` 3-role RBAC guard.
+- [backend/app/agents/sql_guardrail.py](backend/app/agents/sql_guardrail.py): `sqlglot` PostgreSQL AST validator enforcing single SELECT/UNION, schema allowlist, function denylist, and `LIMIT <= 100`.
+- [backend/app/agents/tools.py](backend/app/agents/tools.py): Grounded PostgreSQL analytical tools for the 4 domain specialist agents plus guarded read-only SQL tool.
+- [backend/app/agents/graph.py](backend/app/agents/graph.py): LangGraph parallel `Send` fan-out multi-agent graph (Coordinator -> 4 Specialists -> Synthesizer) with SSE streaming and deterministic fallback.
+- [backend/app/routers/auth.py](backend/app/routers/auth.py): `/auth/*` endpoints (login, signup, refresh rotation, logout, me, demo-accounts).
+- [backend/app/routers/fleet.py](backend/app/routers/fleet.py): `/api/fleet/*` KPIs, MoM trends, hub breakdown, and driver scorecards.
+- [backend/app/routers/routes.py](backend/app/routers/routes.py): `/api/routes/*` corridor performance, PostGIS GeoJSON zones/corridors, and `LEAD()` lifecycle bottlenecks.
+- [backend/app/routers/vehicles.py](backend/app/routers/vehicles.py): `/api/vehicles/health` vehicle telemetry, fuel/maintenance summaries, and ML risk joins.
+- [backend/app/routers/financials.py](backend/app/routers/financials.py): `/api/financials/summary` unit economics, hub P&L, and failure penalty impact (`admin`/`ops_manager` only).
+- [backend/app/routers/ml.py](backend/app/routers/ml.py): `/api/ml/*` model runs, fuel anomalies, maintenance risk predictions, and lazy-imported `POST /api/ml/rescore`.
+- [backend/app/routers/ai.py](backend/app/routers/ai.py): `/api/ai/*` Copilot chat sessions, sync/SSE streaming investigation, direct SQL sandbox, and AI audit logging.
+- [backend/app/routers/admin.py](backend/app/routers/admin.py): `/api/admin/*` user role management, AI audit logs (`admin` only), and analytics star-schema refresh.
+
+## Data Pipeline & Machine Learning
+
+- [data_pipeline/geo/india_hubs_zones.json](data_pipeline/geo/india_hubs_zones.json): Real WGS84 coordinates, hub bounding polygons, and logistics zones across 6 Indian metro hubs.
+- [data_pipeline/generate_data.py](data_pipeline/generate_data.py): Deterministic (`seed = 42`) 18-month dataset generator with embedded causal scenarios.
+- [data_pipeline/etl_load.py](data_pipeline/etl_load.py): Idempotent PostgreSQL/PostGIS schema bootstrap, bulk COPY loader, star-schema refresh, and RBAC demo seeder.
+- [data_pipeline/validate_data.py](data_pipeline/validate_data.py): Post-ETL verifier for row counts, PostGIS `ST_Contains`, causal signals, and `fleetiq_readonly` isolation.
+- [ml/fuel_anomaly.py](ml/fuel_anomaly.py): Unsupervised `IsolationForest` + peer residual directionality fuel anomaly detector (zero-leakage temporal holdout).
+- [ml/maintenance_risk.py](ml/maintenance_risk.py): `HistGradientBoostingClassifier` 30-day breakdown predictor with strict 30-day temporal embargo.
+- [ml/score_and_persist.py](ml/score_and_persist.py): End-to-end ML training, evaluation, artifact export, and `ml.*` DB persistence CLI (default DB mode / `--from-csv`).
+- [ml/artifacts/maintenance_risk_eval.json](ml/artifacts/maintenance_risk_eval.json): Verified embargo dates, baseline vs. model PR-AUC/ROC-AUC metrics, and feature importances.
+- [ml/artifacts/fuel_anomaly_eval.json](ml/artifacts/fuel_anomaly_eval.json): Verified fuel anomaly temporal split metrics and precision-at-50 benchmarks.
+
+## Frontend (Next.js 15 App Router)
+
+- [frontend/src/lib/api.ts](frontend/src/lib/api.ts): Typed fetch client (`http://localhost:8410` fallback), token refresh, and SSE stream helper.
+- [frontend/src/context/AuthContext.tsx](frontend/src/context/AuthContext.tsx): Client auth state, JWT persistence, login/signup/logout, and role helpers.
+- [frontend/src/components/AppShell.tsx](frontend/src/components/AppShell.tsx): Authenticated sidebar/header layout with RBAC-filtered navigation.
+- [frontend/src/components/PostGISMap.tsx](frontend/src/components/PostGISMap.tsx): Interactive Leaflet map rendering PostGIS GeoJSON zone polygons and corridor LineStrings.
+- [frontend/src/app/page.tsx](frontend/src/app/page.tsx): Executive Fleet Performance dashboard (Module A).
+- [frontend/src/app/routes/page.tsx](frontend/src/app/routes/page.tsx): Route efficiency, PostGIS map, and event bottleneck dashboard (Module B).
+- [frontend/src/app/vehicles/page.tsx](frontend/src/app/vehicles/page.tsx): Vehicle health, ML maintenance risk, and fuel anomaly workbench (Module C).
+- [frontend/src/app/financials/page.tsx](frontend/src/app/financials/page.tsx): Restricted Financial & Unit Economics dashboard (Module D).
+- [frontend/src/app/copilot/page.tsx](frontend/src/app/copilot/page.tsx): LangGraph Multi-Agent AI Copilot with live SSE trace streaming and SQL sandbox (Module E).
+- [frontend/src/app/bi/page.tsx](frontend/src/app/bi/page.tsx): Power BI Desktop connection panel (`localhost:55432`) and embed view.
+- [frontend/src/app/admin/page.tsx](frontend/src/app/admin/page.tsx): Admin user management, AI audit log viewer, and analytics/ML refresh triggers.
+- [frontend/src/app/login/page.tsx](frontend/src/app/login/page.tsx): Authentication screen with 1-click demo quick-fill role buttons.
+
+## Power BI & Infrastructure
+
+- [bi/powerbi_setup_guide.md](bi/powerbi_setup_guide.md): Step-by-step Power BI Desktop connection guide to PostgreSQL (`localhost:55432`) `analytics.*` star schema.
+- [bi/dax_measures.md](bi/dax_measures.md): Ready-to-paste Power BI DAX measures for OTD, unit economics, fuel efficiency, and ML risk.
+- [docker-compose.yml](docker-compose.yml): Local 3-service stack (`postgres` 55432:5432, `backend` 8410:8000, `frontend` 3410:3000).
+- [infra/terraform/main.tf](infra/terraform/main.tf): GCP Artifact Registry, Secret Manager, and Cloud Run v2 Terraform definitions (`asia-south1`).
+- [infra/cloudrun/deploy_gcp.ps1](infra/cloudrun/deploy_gcp.ps1): PowerShell deployment automation for Cloud Run + Neon PostGIS.

@@ -1,0 +1,54 @@
+{
+  "model_name": "maintenance_risk_classifier",
+  "algorithm": "HistGradientBoostingClassifier (30-Day Embargo Temporal Split)",
+  "train_window": [
+    "2025-07-01",
+    "2026-06-30"
+  ],
+  "embargo_gap": [
+    "2026-07-01",
+    "2026-07-31"
+  ],
+  "test_window": [
+    "2026-08-01",
+    "2026-10-31"
+  ],
+  "train_positive_rate": 0.1156,
+  "test_positive_rate": 0.1212,
+  "baseline_metrics": {
+    "pr_auc": 0.1751,
+    "roc_auc": 0.6193,
+    "precision": 0.1429,
+    "recall": 0.0079,
+    "f1": 0.015,
+    "precision_at_top15pct": 0.1538,
+    "brier_score": 0.1308
+  },
+  "model_metrics": {
+    "pr_auc": 0.4033,
+    "roc_auc": 0.7557,
+    "precision": 0.3,
+    "recall": 0.5238,
+    "f1": 0.3815,
+    "precision_at_top15pct": 0.3333,
+    "brier_score": 0.119
+  },
+  "feature_importance": {
+    "vehicle_age_yrs": 0.3329,
+    "odometer_at_snapshot_km": 0.2789,
+    "days_since_service": 0.1759,
+    "recent_30d_fuel_drop_pct": 0.0685,
+    "prior_unplanned_180d": 0.0624,
+    "recent_30d_km": 0.0253,
+    "recent_30d_deliveries": 0.019,
+    "is_heavy_or_medium": 0.0165,
+    "km_since_service": 0.011,
+    "recent_30d_breakdown_alerts": 0.0097,
+    "prior_downtime_hrs_180d": 0.0
+  },
+  "latest_risk_distribution": {
+    "LOW": 45,
+    "MEDIUM": 20,
+    "HIGH": 15
+  }
+}
