@@ -1,0 +1,43 @@
+name: Keep Render Backend Warm
+
+on:
+  schedule:
+    # Ping every 10 minutes (Render Free tier spins down after 15 minutes of inactivity)
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      endpoint:
+        description: "Health endpoint path (/health/live avoids waking Neon DB; /health also checks DB)"
+        required: false
+        default: "/health/live"
+        type: choice
+        options:
+          - "/health/live"
+          - "/health"
+
+permissions: {}
+
+concurrency:
+  group: keep-render-backend-warm
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Ping FleetIQ Render API
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping backend health endpoint
+        env:
+          BASE_URL: https://fleetiq-api-ajqt.onrender.com
+          ENDPOINT: ${{ inputs.endpoint || '/health/live' }}
+        run: |
+          echo "Pinging ${BASE_URL}${ENDPOINT} at $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          response=$(curl --fail --silent --show-error \
+            --max-time 60 \
+            --retry 2 \
+            --retry-delay 5 \
+            --retry-all-errors \
+            --write-out "\nHTTP %{http_code} in %{time_total}s\n" \
+            "${BASE_URL}${ENDPOINT}")
+          echo "${response}"
