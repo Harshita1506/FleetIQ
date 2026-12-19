@@ -16,7 +16,10 @@ from backend.app.core.config import Settings
 from backend.app.core.db import (
     DB_CONNECT_TIMEOUT_SECONDS,
     POOL_ACQUIRE_TIMEOUT_SECONDS,
+    POOL_MAX_IDLE_SECONDS,
     _safe_conn_target,
+    close_pools,
+    init_pools,
 )
 from backend.app.routers.ai import InvestigateRequest, investigate_stream, reset_rate_limiter
 
@@ -109,3 +112,30 @@ def test_gemini_llm_receives_timeout_and_retries_and_sanitizes_warning_logs(capl
     assert any("Synthesizer LLM fallback" in rec.message for rec in caplog.records)
     for rec in caplog.records:
         assert "AIzaFakeTestKeyForUnitTests1234567890" not in rec.message
+
+
+def test_init_pools_configures_check_connection_and_keepalives():
+    from psycopg_pool import ConnectionPool
+
+    settings = Settings(
+        DATABASE_URL="postgresql://user1:pass1@host1:5432/db1",
+        READONLY_DATABASE_URL="postgresql://user2:pass2@host2:5432/db1",
+    )
+    close_pools()
+    try:
+        with (
+            patch("backend.app.core.db.get_settings", return_value=settings),
+            patch("backend.app.core.db.ConnectionPool") as mock_pool,
+        ):
+            mock_pool.check_connection = ConnectionPool.check_connection
+            init_pools()
+
+        assert mock_pool.call_count == 2
+        for call in mock_pool.call_args_list:
+            kw = call.kwargs
+            assert kw["check"] is ConnectionPool.check_connection
+            assert kw["max_idle"] == POOL_MAX_IDLE_SECONDS
+            assert kw["kwargs"]["keepalives"] == 1
+            assert kw["kwargs"]["connect_timeout"] == DB_CONNECT_TIMEOUT_SECONDS
+    finally:
+        close_pools()

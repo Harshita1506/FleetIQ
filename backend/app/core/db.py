@@ -22,6 +22,17 @@ _ro_pool: ConnectionPool | None = None
 
 POOL_ACQUIRE_TIMEOUT_SECONDS = 15.0
 DB_CONNECT_TIMEOUT_SECONDS = 10
+POOL_MAX_IDLE_SECONDS = 180.0
+POOL_MAX_LIFETIME_SECONDS = 900.0
+
+_POOL_CONN_KWARGS: dict[str, Any] = {
+    "row_factory": dict_row,
+    "connect_timeout": DB_CONNECT_TIMEOUT_SECONDS,
+    "keepalives": 1,
+    "keepalives_idle": 30,
+    "keepalives_interval": 10,
+    "keepalives_count": 3,
+}
 
 
 def _safe_conn_target(conninfo: str) -> str:
@@ -45,7 +56,10 @@ def init_pools() -> None:
             min_size=0,
             max_size=12,
             timeout=POOL_ACQUIRE_TIMEOUT_SECONDS,
-            kwargs={"row_factory": dict_row, "connect_timeout": DB_CONNECT_TIMEOUT_SECONDS},
+            max_idle=POOL_MAX_IDLE_SECONDS,
+            max_lifetime=POOL_MAX_LIFETIME_SECONDS,
+            check=ConnectionPool.check_connection,
+            kwargs=_POOL_CONN_KWARGS,
             open=True,
         )
     if _ro_pool is None:
@@ -54,7 +68,10 @@ def init_pools() -> None:
             min_size=0,
             max_size=6,
             timeout=POOL_ACQUIRE_TIMEOUT_SECONDS,
-            kwargs={"row_factory": dict_row, "connect_timeout": DB_CONNECT_TIMEOUT_SECONDS},
+            max_idle=POOL_MAX_IDLE_SECONDS,
+            max_lifetime=POOL_MAX_LIFETIME_SECONDS,
+            check=ConnectionPool.check_connection,
+            kwargs=_POOL_CONN_KWARGS,
             open=True,
         )
 
