@@ -20,8 +20,8 @@ logger = logging.getLogger(__name__)
 _app_pool: ConnectionPool | None = None
 _ro_pool: ConnectionPool | None = None
 
-POOL_ACQUIRE_TIMEOUT_SECONDS = 15.0
-DB_CONNECT_TIMEOUT_SECONDS = 10
+POOL_ACQUIRE_TIMEOUT_SECONDS = 25.0
+DB_CONNECT_TIMEOUT_SECONDS = 20
 POOL_MAX_IDLE_SECONDS = 180.0
 POOL_MAX_LIFETIME_SECONDS = 900.0
 

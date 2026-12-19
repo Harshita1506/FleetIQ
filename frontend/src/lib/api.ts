@@ -115,14 +115,57 @@ export function formatPercent(
   return `${num.toFixed(digits)}%`;
 }
 
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+async function fetchWithWakeupRetry(
+  url: string,
+  options: RequestInit,
+  maxRetries = 2
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(url, options);
+      if (RETRYABLE_STATUSES.has(res.status) && attempt < maxRetries) {
+        await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        continue;
+      }
+    }
+  }
+  if (lastError instanceof TypeError) {
+    throw new Error(
+      "Unable to reach the FleetIQ server (it may be waking up). Please wait a few seconds and try again."
+    );
+  }
+  throw lastError instanceof Error ? lastError : new Error("Network request failed");
+}
+
+export function warmUpBackend(): void {
+  if (typeof window === "undefined") return;
+  fetch(`${API_BASE_URL}/health`, { method: "GET" }).catch(() => {
+    // Non-blocking warm-up ping for Render + Neon cold starts
+  });
+}
+
 async function refreshAccessToken(): Promise<boolean> {
   const refreshTok = getStoredRefreshToken();
   if (!refreshTok) return false;
-  const refRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: refreshTok }),
-  });
+  const refRes = await fetchWithWakeupRetry(
+    `${API_BASE_URL}/auth/refresh`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshTok }),
+    },
+    1
+  );
   if (refRes.ok) {
     const refreshed = (await refRes.json()) as AuthResponse;
     saveAuthSession(refreshed);
@@ -159,7 +202,7 @@ export async function apiFetch<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  const res = await fetchWithWakeupRetry(`${API_BASE_URL}${path}`, {
     ...options,
     headers,
   });

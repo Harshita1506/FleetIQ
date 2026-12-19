@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { usePageTransition } from "@/context/PageTransitionContext";
+import { warmUpBackend } from "@/lib/api";
 import { FleetIQLogo } from "@/components/landing/FleetIQLogo";
 import { InteractiveBackground } from "@/components/landing/InteractiveBackground";
 import { MagneticButton } from "@/components/landing/MagneticButton";
@@ -70,6 +71,10 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
